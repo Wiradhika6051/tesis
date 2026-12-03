@@ -9,7 +9,7 @@ from checkpoint import (
 )
 
 
-DATASET = "../../data/plain_xss.jsonl"
+DATASET = "../../data/plain_path_disclosure.jsonl"
 
 REPOSITORY_ROOT = "../../data/repositories"
 
