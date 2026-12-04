@@ -1,7 +1,7 @@
 import re
 from collections import deque
 
-from dataset.cfg.cfg_node import CFGNode
+from src.cfg.cfg_node import CFGNode
 CFG_STATS = {
     "target_found": 0,
     "target_missing": 0,
