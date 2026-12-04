@@ -65,6 +65,21 @@ class PairedFunctionExtractor:
 
                 # Require a changed region on at least one side.
                 if not old.seed_lines and not new.seed_lines:
+                    old_source = old.function_source or ""
+                    new_source = new.function_source or ""
+                
+                    print("=" * 60)
+                    print("PAIR EXCLUDED AS UNCHANGED")
+                    print("Repo:", old.repo)
+                    print("File:", old.file_path)
+                    print("Function:", old.qualified_name)
+                    print("Old source length:", len(old_source))
+                    print("New source length:", len(new_source))
+                    print("Sources identical:", old_source == new_source)
+                    print("Old seed lines:", old.seed_lines)
+                    print("New seed lines:", new.seed_lines)
+                    print("-" * 60)
+                
                     self._count("unchanged_pairs_excluded")
                     continue
 

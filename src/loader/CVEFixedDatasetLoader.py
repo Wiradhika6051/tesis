@@ -1,4 +1,5 @@
 
+import difflib
 import json
 from pathlib import Path
 from typing import List, Optional
@@ -12,17 +13,44 @@ class CVEFixesDatasetLoader(DatasetLoader):
     def __init__(self, jsonl_path):
         self.jsonl_path = Path(jsonl_path)
 
+    @staticmethod
+    def generate_diff(
+        previous_source: str,
+        current_source: str,
+    ) -> str:
+        """Generate a unified diff between vulnerable and fixed method code."""
+        old_lines = previous_source.splitlines(keepends=True)
+        new_lines = current_source.splitlines(keepends=True)
+
+        # Ensure the final line is newline-terminated so diff output
+        # remains well-formed even when the source lacks a trailing newline.
+        if old_lines and not old_lines[-1].endswith(("\n", "\r")):
+            old_lines[-1] += "\n"
+
+        if new_lines and not new_lines[-1].endswith(("\n", "\r")):
+            new_lines[-1] += "\n"
+
+        return "".join(
+            difflib.unified_diff(
+                old_lines,
+                new_lines,
+                fromfile="before",
+                tofile="after",
+                n=3,
+            )
+        )
+
     def load_samples(self) -> List[Sample]:
         samples = []
 
         total_records = 0
         skipped_records = 0
         generated_changes = 0
+        unchanged_records = 0
 
         for record in self.read_cvefixes_records():
             total_records += 1
 
-            # Skip records without usable source code.
             previous_source = record.get("code_before")
             current_source = record.get("code_after")
 
@@ -47,8 +75,22 @@ class CVEFixesDatasetLoader(DatasetLoader):
                 skipped_records += 1
                 continue
 
-            # CVEFixes supplies method code, not necessarily
-            # a complete file-level diff.
+            # Exclude genuinely unchanged method pairs.
+            if previous_source == current_source:
+                unchanged_records += 1
+                continue
+
+            # CVEFixes supplies before/after method source, so derive
+            # the diff directly rather than relying on a file-level diff.
+            diff = self.generate_diff(
+                previous_source,
+                current_source,
+            )
+
+            if not diff:
+                unchanged_records += 1
+                continue
+
             change = GitChange(
                 repo=repo_url,
                 parent_commit=None,
@@ -56,7 +98,7 @@ class CVEFixesDatasetLoader(DatasetLoader):
                 file_path=filename,
                 previous_source=previous_source,
                 current_source=current_source,
-                diff="",
+                diff=diff,
             )
 
             samples.extend(self.build_samples(change, record))
@@ -67,6 +109,7 @@ class CVEFixesDatasetLoader(DatasetLoader):
         print("=" * 50)
         print(f"Records read          : {total_records}")
         print(f"Changes generated     : {generated_changes}")
+        print(f"Unchanged records     : {unchanged_records}")
         print(f"Records skipped       : {skipped_records}")
         print(f"Samples generated     : {len(samples)}")
 
@@ -94,10 +137,14 @@ class CVEFixesDatasetLoader(DatasetLoader):
     ) -> List[Sample]:
         fix_commit_hash = change.commit_hash
 
+        # CVEFixes provides the fix commit, but we do not infer its
+        # parent commit from the method-pair record.
+        unknown_parent = change.parent_commit
+
         vulnerable = Sample(
             repo=change.repo,
-            parent_commit=change.parent_commit,
-            commit_hash=change.parent_commit,
+            parent_commit=unknown_parent,
+            commit_hash=unknown_parent,
             file_path=change.file_path,
             source=change.previous_source,
             diff=change.diff,
@@ -108,8 +155,8 @@ class CVEFixesDatasetLoader(DatasetLoader):
 
         fixed = Sample(
             repo=change.repo,
-            parent_commit=change.parent_commit,
-            commit_hash=change.commit_hash,
+            parent_commit=unknown_parent,
+            commit_hash=fix_commit_hash,
             file_path=change.file_path,
             source=change.current_source,
             diff=change.diff,
