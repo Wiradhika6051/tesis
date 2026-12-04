@@ -76,19 +76,28 @@ class GitDiffLocalizer(DiffLocalizer):
 
         return seed_lines
 
-    def get_file_diff(self,diff, target_file):
+
+    def get_file_diff(self, diff, target_file):
+        lines = diff.splitlines()
+    
+        # Method-level diffs generated from CVEFixes source pairs
+        # have no "diff --git" header.
+        if not any(line.startswith("diff --git ") for line in lines):
+            return diff
+    
+        # Existing Git file-level diff handling
         current_file = None
-        lines = []
-
-        for line in diff.splitlines():
-
+        selected_lines = []
+    
+        for line in lines:
             if line.startswith("diff --git "):
                 match = re.match(r"diff --git a/(.*?) b/(.*)", line)
-
+    
                 if match:
                     current_file = match.group(2)
-
+    
             if current_file == target_file:
-                lines.append(line)
-
-        return "\n".join(lines)
+                selected_lines.append(line)
+    
+        return "\n".join(selected_lines)
+    
