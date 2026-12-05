@@ -69,8 +69,14 @@ class PairedFunctionExtractor:
                     continue
                 
                 if not old.seed_lines and not new.seed_lines:
+                    print("MISSING SEEDS")
+                    print("Old:", old.qualified_name, old.revision, old.seed_lines)
+                    print("New:", new.qualified_name, new.revision, new.seed_lines)
+                    print("Old function:", repr(old.function_source[:150]))
+                    print("New function:", repr(new.function_source[:150]))
+                
                     self._count("missing_seed_lines")
-                    continue  # Temporary: preserve the existing safety behavior.
+                    continue
 
                 pair_id = self._pair_id(group_key, old, new)
 

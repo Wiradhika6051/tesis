@@ -442,7 +442,6 @@ class FunctionDatasetPreparationPipeline:
         # ------------------------------------------------------
         # Stage 4: Pair functions across revisions
         # ------------------------------------------------------
-
         paired_function_samples = (
             self.paired_function_extractor.extract(
                 function_samples
