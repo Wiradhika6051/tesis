@@ -371,7 +371,7 @@ class FunctionDatasetPreparationPipeline:
         # ------------------------------------------------------
         # Stage 1: Raw samples
         # ------------------------------------------------------
-
+        print("RAW TEST:", len(samples))
         self._record_stage("raw", samples)
 
         if self.audit_exporter:
@@ -403,7 +403,11 @@ class FunctionDatasetPreparationPipeline:
             "After Diff Localization",
             diff_samples,
         )
-
+        print("LOCALIZED TEST:", len(diff_samples))
+        print(
+            "TEST WITH SEEDS:",
+            sum(bool(s.seed_lines) for s in diff_samples)
+)
         # ------------------------------------------------------
         # Stage 3: Function extraction
         # ------------------------------------------------------
@@ -434,7 +438,7 @@ class FunctionDatasetPreparationPipeline:
             "Function Candidates Before Pairing",
             function_samples,
         )
-
+        print("EXTRACTED TEST FUNCTIONS:", len(function_samples))
         # ------------------------------------------------------
         # Stage 4: Pair functions across revisions
         # ------------------------------------------------------
@@ -481,7 +485,7 @@ class FunctionDatasetPreparationPipeline:
             pairing_audit.get("counts", {}).items()
         ):
             print(f"  {reason}: {count}")
-
+        print("PAIRED TEST SAMPLES:", len(paired_function_samples))
         # ------------------------------------------------------
         # Stage 5: CFG construction
         # ------------------------------------------------------
