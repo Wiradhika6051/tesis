@@ -1,5 +1,6 @@
 import ast
 import copy
+import textwrap
 
 from src.cfg.cfg_builder import CFGBuilder
 
@@ -7,12 +8,17 @@ from src.cfg.cfg_builder import CFGBuilder
 class FunctionSampleBuilder:
 
     def build(self, sample):
+        source = sample.source or ""
+    
+        # Normalize indentation in extracted function/method snippets.
+        source = textwrap.dedent(source)
+    
         try:
-            tree = ast.parse(sample.source)
+            tree = ast.parse(source)
         except SyntaxError:
             return []
-
-        functions = self._find_functions(tree, sample.source)
+    
+        functions = self._find_functions(tree, source)
         changed_seed_lines = set(sample.seed_lines or [])
         function_samples = []
         # print("SOURCE:\n", sample.source)
