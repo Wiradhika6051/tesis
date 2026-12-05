@@ -26,6 +26,19 @@ class FunctionSampleBuilder:
         #         function["body_lines"],
         #     )
         for function in functions:
+            print(
+                "FILE:", sample.file_path,
+                "REVISION:", sample.revision,
+                "LABEL:", sample.label,
+            )
+            print("Original seeds:", sorted(changed_seed_lines))
+            print(
+                "Function:", function["qualified_name"],
+                "range:", function["start"], function["end"],
+            )
+            print("Region contains seeds:", sorted(
+                changed_seed_lines & function["region_lines"]
+            ))
             changed_lines = sorted(
                 changed_seed_lines & function["region_lines"]
             )
