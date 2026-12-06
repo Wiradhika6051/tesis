@@ -625,11 +625,20 @@ class CFGBuilder:
         
         try:
             tree = ast.parse(sample.source)
-
+        
         except SyntaxError as e:
-            # print(f"CFG parse failed: {e}")
-            # print(f"Source code:\n{sample.source}")
             self.quality_stats["parse_fail"] += 1
+        
+            print("\n[CFG PARSE FAILURE]")
+            print("Filename:", getattr(sample, "file_path", None))
+            print("Sample ID:", getattr(sample, "sample_id", None))
+            print("Error:", e.msg)
+            print("Line:", e.lineno)
+            print("Column:", e.offset)
+            print("Source line:", repr(e.text))
+            print("Full source:")
+            print(repr(sample.source))
+        
             return None
         self.quality_stats["parse_success"] += 1
         entry = self.add_virtual_node("ENTRY")
