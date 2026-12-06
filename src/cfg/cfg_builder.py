@@ -2,6 +2,7 @@ import ast
 import json
 from src.type.Sample import Sample
 from src.cfg.cfg_node import CFGNode
+import textwrap
 
 class CFGBuilder:
 
@@ -615,16 +616,15 @@ class CFGBuilder:
         self,
         sample: Sample
     ):
-        self.source = sample.source
+        self.source = textwrap.dedent(sample.source)
         self.nodes = []
         self.edges = []
         self.function_exit_stack = []
         self.loop_context_stack = []
         self.counter = 0
         self.quality_stats["total_files"] += 1
-        
         try:
-            tree = ast.parse(sample.source)
+            tree = ast.parse(self.source)
         
         except SyntaxError as e:
             self.quality_stats["parse_fail"] += 1
@@ -637,7 +637,7 @@ class CFGBuilder:
             print("Column:", e.offset)
             print("Source line:", repr(e.text))
             print("Full source:")
-            print(repr(sample.source))
+            print(repr(self.source))
         
             return None
         self.quality_stats["parse_success"] += 1
