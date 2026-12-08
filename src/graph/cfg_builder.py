@@ -2,13 +2,19 @@ import ast
 import json
 from src.type.Sample import Sample
 from src.cfg.cfg_node import CFGNode
+from src.graph.base_graph_builder import BaseGraphBuilder
+import textwrap
 
-class CFGBuilder:
+class CFGBuilder(BaseGraphBuilder):
 
     def __init__(self):
 
+        super().__init__()
+
         self.nodes = []
         self.edges = []
+        self.function_exit_stack = []
+        self.loop_context_stack = []
 
         self.counter = 0
 
@@ -61,224 +67,234 @@ class CFGBuilder:
         #
         # Function / class declarations
         #
-        if isinstance(ast_node, ast.FunctionDef):
+        if isinstance(
+            ast_node,
+            ast.FunctionDef
+        ):
             return f"def {ast_node.name}"
 
-        if isinstance(ast_node, ast.AsyncFunctionDef):
+        if isinstance(
+            ast_node,
+            ast.AsyncFunctionDef
+        ):
             return f"async def {ast_node.name}"
 
-        if isinstance(ast_node, ast.ClassDef):
+        if isinstance(
+            ast_node,
+            ast.ClassDef
+        ):
             return f"class {ast_node.name}"
 
         #
         # Conditional
         #
-        if isinstance(ast_node, ast.If):
+        if isinstance(
+            ast_node,
+            ast.If
+        ):
+
             condition = self.get_expression_source(
                 ast_node.test
             )
+
             return f"if {condition}"
 
         #
         # For loop
         #
-        if isinstance(ast_node, ast.For):
+        if isinstance(
+            ast_node,
+            ast.For
+        ):
+
             target = self.get_expression_source(
                 ast_node.target
             )
+
             iterator = self.get_expression_source(
                 ast_node.iter
             )
-            return f"for {target} in {iterator}"
+
+            return (
+                f"for {target} in {iterator}"
+            )
 
         #
         # Async for
         #
-        if isinstance(ast_node, ast.AsyncFor):
+        if isinstance(
+            ast_node,
+            ast.AsyncFor
+        ):
+
             target = self.get_expression_source(
                 ast_node.target
             )
+
             iterator = self.get_expression_source(
                 ast_node.iter
             )
-            return f"async for {target} in {iterator}"
+
+            return (
+                f"async for {target} in {iterator}"
+            )
 
         #
         # While
         #
-        if isinstance(ast_node, ast.While):
+        if isinstance(
+            ast_node,
+            ast.While
+        ):
+
             condition = self.get_expression_source(
                 ast_node.test
             )
+
             return f"while {condition}"
 
         #
         # Try
         #
-        if isinstance(ast_node, ast.Try):
+        if isinstance(
+            ast_node,
+            ast.Try
+        ):
+
             return "try"
 
         #
         # With
         #
-        if isinstance(ast_node, ast.With):
+        if isinstance(
+            ast_node,
+            ast.With
+        ):
+
             return "with"
 
-        if isinstance(ast_node, ast.AsyncWith):
+        if isinstance(
+            ast_node,
+            ast.AsyncWith
+        ):
+
             return "async with"
 
         #
         # Simple control-flow statements
         #
-        if isinstance(ast_node, ast.Return):
+        if isinstance(
+            ast_node,
+            ast.Return
+        ):
+
             return "return"
 
-        if isinstance(ast_node, ast.Raise):
+        if isinstance(
+            ast_node,
+            ast.Raise
+        ):
+
             return "raise"
 
-        if isinstance(ast_node, ast.Break):
+        if isinstance(
+            ast_node,
+            ast.Break
+        ):
+
             return "break"
 
-        if isinstance(ast_node, ast.Continue):
+        if isinstance(
+            ast_node,
+            ast.Continue
+        ):
+
             return "continue"
 
         #
-        # Python 3.6-compatible source extraction
+        # Normal statements.
         #
-        lineno = getattr(
-            ast_node,
-            "lineno",
-            None
-        )
+        # text = ast.get_source_segment(
+        #     self.source,
+        #     ast_node
+        # )
+        text = self.get_source_segment_compat(ast_node)
 
-        if lineno is not None:
-
-            lines = self.source.splitlines()
-
-            index = lineno - 1
-
-            if 0 <= index < len(lines):
-
-                text = lines[index].strip()
-
-                MAX_NODE_SOURCE_CHARS = 2048
-
-                if len(text) > MAX_NODE_SOURCE_CHARS:
-                    text = (
-                        text[:MAX_NODE_SOURCE_CHARS]
-                        + " ..."
-                    )
-
-                return text
-
-        return type(ast_node).__name__
-
-
-    def get_expression_source(
-        self,
-        expression,
-        max_chars=512
-    ):
-
-        #
-        # Python 3.6-compatible fallback.
-        #
-        lineno = getattr(
-            expression,
-            "lineno",
-            None
-        )
-
-        if lineno is not None:
-
-            lines = self.source.splitlines()
-
-            index = lineno - 1
-
-            if 0 <= index < len(lines):
-
-                text = lines[index].strip()
-
-                if len(text) > max_chars:
-                    text = (
-                        text[:max_chars]
-                        + " ..."
-                    )
-
-                return text
-
-        return type(expression).__name__
+        if not text:
+            return type(ast_node).__name__
+        
+        text = text.strip()
+        
+        MAX_NODE_SOURCE_CHARS = 2048
+        
+        if len(text) > MAX_NODE_SOURCE_CHARS:
+        
+            text = (
+                text[:MAX_NODE_SOURCE_CHARS]
+                + " ..."
+            )
+        
+        return text
 
     def process_class(self, stmt):
-
         class_node = self.add_node(stmt)
 
         if stmt.body:
+            body_start, _ = self.process_block(stmt.body)
 
-            start, end = self.process_block(stmt.body)
+            if body_start is not None:
+                self.edges.append((class_node, body_start))
 
-            if start is not None:
-                self.edges.append((class_node, start))
-
-            return class_node, end
-
+        # Do not let class-body exits flow into the next module statement.
         return class_node, class_node
 
-    def process_block(
-        self,
-        statements
-    ):
-
+    def process_block(self, statements):
         first_entry = None
         previous_exit = None
-        
+
         for stmt in statements:
-        
-            entry, exit = self.process_stmt(stmt)
-        
+            entry, exit_node = self.process_stmt(stmt)
+
             if entry is None:
                 continue
-            
+
             if first_entry is None:
                 first_entry = entry
-        
+
             if previous_exit is not None:
-                self.edges.append(
-                    (
-                        previous_exit,
-                        entry
-                    )
-                )
-        
-            previous_exit = exit
-        
+                self.edges.append((previous_exit, entry))
+
+            previous_exit = exit_node
+
         return first_entry, previous_exit
-    
-    def process_function(
-        self,
-        stmt
-    ):
+  
+    def process_function(self, stmt):
+        function_node = self.add_node(stmt)
 
-        function = self.add_node(stmt)
+        if not stmt.body:
+            return function_node, function_node
 
-        if stmt.body:
+        function_exit = self.add_virtual_node("FUNCTION_EXIT")
 
-            start, end = self.process_block(
-                stmt.body
-            )
+        # Nested functions get their own exit target.
+        self.function_exit_stack.append(function_exit)
 
-            if start is not None:
+        try:
+            body_start, body_end = self.process_block(stmt.body)
 
-                self.edges.append(
-                    (
-                        function,
-                        start
-                    )
-                )
+            if body_start is not None:
+                self.edges.append((function_node, body_start))
 
-            return function, end
+            # Normal fall-through exits the function.
+            if body_end is not None:
+                self.edges.append((body_end, function_exit))
 
-        return function, function
+        finally:
+            self.function_exit_stack.pop()
+
+        # The enclosing module/class block must continue from the
+        # declaration node, not from the function body's last statement.
+        return function_node, function_node
         
     def process_if(
         self,
@@ -361,84 +377,84 @@ class CFGBuilder:
 
         return if_node, merge_node
 
-    def process_while(
-        self,
-        stmt
-    ):
-        while_node = self.add_node(stmt)
-        exit_node = self.add_virtual_node(
-            "LOOP_EXIT"
-        )
-        if stmt.body:
-        
-            body_start, body_end = self.process_block(
-                stmt.body
-            )
-            self.edges.append(
-                (
-                    while_node,
-                    body_start
-                )
-            )
-            self.edges.append(
-                (
-                    body_end,
-                    while_node
-                )
-            )
-        #
-        # Loop exit
-        #
-        self.edges.append(
-            (
-                while_node,
-                exit_node
-            )
-        )
-        return while_node, exit_node
-    def process_for(
-        self,
-        stmt
-    ):
+    def process_while(self, stmt):
+        loop_node = self.add_node(stmt)
 
-        loop = self.add_node(stmt)
+        normal_exit = self.add_virtual_node("LOOP_NORMAL_EXIT")
+        loop_exit = self.add_virtual_node("LOOP_EXIT")
 
-        exit_node = self.add_virtual_node(
-            "LOOP_EXIT"
-        )
+        # The condition can terminate the loop normally.
+        self.edges.append((loop_node, normal_exit))
 
-        if stmt.body:
+        self.loop_context_stack.append({
+            "break_target": loop_exit,
+            "continue_target": loop_node,
+        })
 
-            start, end = self.process_block(
-                stmt.body
-            )
+        try:
+            if stmt.body:
+                body_start, body_end = self.process_block(stmt.body)
 
-            self.edges.append(
-                (
-                    loop,
-                    start
-                )
-            )
+                if body_start is not None:
+                    self.edges.append((loop_node, body_start))
 
-            self.edges.append(
-                (
-                    end,
-                    loop
-                )
-            )
+                if body_end is not None:
+                    self.edges.append((body_end, loop_node))
 
-        #
-        # loop exit
-        #
-        self.edges.append(
-            (
-                loop,
-                exit_node
-            )
-        )
+            if stmt.orelse:
+                else_start, else_end = self.process_block(stmt.orelse)
 
-        return loop, exit_node
+                self.edges.append((normal_exit, else_start))
+
+                if else_end is not None:
+                    self.edges.append((else_end, loop_exit))
+            else:
+                self.edges.append((normal_exit, loop_exit))
+
+        finally:
+            self.loop_context_stack.pop()
+
+        return loop_node, loop_exit
    
+    def process_for(self, stmt):
+        loop_node = self.add_node(stmt)
+
+        normal_exit = self.add_virtual_node("LOOP_NORMAL_EXIT")
+        loop_exit = self.add_virtual_node("LOOP_EXIT")
+
+        # The iterator may be exhausted.
+        self.edges.append((loop_node, normal_exit))
+
+        self.loop_context_stack.append({
+            "break_target": loop_exit,
+            "continue_target": loop_node,
+        })
+
+        try:
+            if stmt.body:
+                body_start, body_end = self.process_block(stmt.body)
+
+                if body_start is not None:
+                    self.edges.append((loop_node, body_start))
+
+                if body_end is not None:
+                    self.edges.append((body_end, loop_node))
+
+            if stmt.orelse:
+                else_start, else_end = self.process_block(stmt.orelse)
+
+                self.edges.append((normal_exit, else_start))
+
+                if else_end is not None:
+                    self.edges.append((else_end, loop_exit))
+            else:
+                self.edges.append((normal_exit, loop_exit))
+
+        finally:
+            self.loop_context_stack.pop()
+
+        return loop_node, loop_exit
+     
     def process_stmt(
         self,
         stmt
@@ -480,32 +496,42 @@ class CFGBuilder:
 
         return node, node
    
-    def process_return(
-        self,
-        stmt
-    ):
-
+    def process_return(self, stmt):
         node = self.add_node(stmt)
 
-        return node, node
+        if self.function_exit_stack:
+            self.edges.append(
+                (node, self.function_exit_stack[-1])
+            )
 
-    def process_break(
-        self,
-        stmt
-    ):
+        # No ordinary fall-through after return.
+        return node, None
 
+    def process_break(self, stmt):
         node = self.add_node(stmt)
 
-        return node, node
-    
-    def process_continue(
-        self,
-        stmt
-    ):
+        if not self.loop_context_stack:
+            # Invalid outside a loop
+            return node, None
 
+        loop_context = self.loop_context_stack[-1]
+        self.edges.append((node, loop_context["break_target"]))
+
+        # break bypasses the loop's else clause.
+        return node, None
+
+
+    def process_continue(self, stmt):
         node = self.add_node(stmt)
 
-        return node, node
+        if not self.loop_context_stack:
+            return node, None
+
+        loop_context = self.loop_context_stack[-1]
+        self.edges.append((node, loop_context["continue_target"]))
+
+        # continue transfers control to the next iteration.
+        return node, None
     
     def process_try(
         self,
@@ -593,19 +619,29 @@ class CFGBuilder:
         self,
         sample: Sample
     ):
-        self.source = sample.source
+        self.source = textwrap.dedent(sample.source)
         self.nodes = []
         self.edges = []
+        self.function_exit_stack = []
+        self.loop_context_stack = []
         self.counter = 0
         self.quality_stats["total_files"] += 1
-        
         try:
-            tree = ast.parse(sample.source)
-
+            tree = ast.parse(self.source)
+        
         except SyntaxError as e:
-            # print(f"CFG parse failed: {e}")
-            # print(f"Source code:\n{sample.source}")
             self.quality_stats["parse_fail"] += 1
+        
+            print("\n[CFG PARSE FAILURE]")
+            print("Filename:", getattr(sample, "file_path", None))
+            print("Sample ID:", getattr(sample, "sample_id", None))
+            print("Error:", e.msg)
+            print("Line:", e.lineno)
+            print("Column:", e.offset)
+            print("Source line:", repr(e.text))
+            print("Full source:")
+            print(repr(self.source))
+        
             return None
         self.quality_stats["parse_success"] += 1
         entry = self.add_virtual_node("ENTRY")
@@ -1043,6 +1079,37 @@ class CFGBuilder:
 
         return "\n".join(lines)
 
+    def get_expression_source(
+        self,
+        expression,
+        max_chars=512
+    ):
+
+        text = self.get_source_segment_compat(expression)
+
+        if not text:
+
+            try:
+                text = ast.unparse(
+                    expression
+                )
+
+            except Exception:
+                return type(
+                    expression
+                ).__name__
+
+        text = text.strip()
+
+        if len(text) > max_chars:
+
+            text = (
+                text[:max_chars]
+                + " ..."
+            )
+
+        return text
+
     def process_with(
         self,
         stmt
@@ -1083,6 +1150,38 @@ class CFGBuilder:
             with_node,
             with_node
         )
+    def get_source_segment_compat(self, ast_node):
+        """Get source text for an AST node, compatible with Python 3.7+."""
+        if hasattr(ast, "get_source_segment"):
+            return ast.get_source_segment(self.source, ast_node)
+
+        if not hasattr(ast_node, "lineno"):
+            return ""
+
+        lines = self.source.splitlines(keepends=True)
+
+        start_line = ast_node.lineno - 1
+        end_line = getattr(ast_node, "end_lineno", None)
+
+        if end_line is None:
+            # Python 3.7 AST nodes do not generally expose end_lineno.
+            # Fall back to the source line containing the node.
+            return lines[start_line].strip() if start_line < len(lines) else ""
+
+        start_col = getattr(ast_node, "col_offset", 0)
+        end_col = getattr(ast_node, "end_col_offset", 0)
+
+        if start_line >= len(lines) or end_line > len(lines):
+            return ""
+
+        if start_line == end_line - 1:
+            return lines[start_line][start_col:end_col]
+
+        result = [lines[start_line][start_col:]]
+        result.extend(lines[start_line + 1:end_line - 1])
+        result.append(lines[end_line - 1][:end_col])
+
+        return "".join(result).strip()
     
 if __name__ == "__main__":
 
