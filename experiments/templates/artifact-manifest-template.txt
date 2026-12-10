@@ -1,0 +1,11 @@
+Experiment ID:
+External artifact folder URL:
+Storage provider:
+
+Artifacts:
+- Filename:
+  Description:
+  Original run or reproduction:
+  Checksum (optional):
+
+Notes:

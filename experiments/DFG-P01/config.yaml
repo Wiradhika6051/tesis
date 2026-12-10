@@ -1,0 +1,36 @@
+experiment_id: DFG-P01
+status: historical_result_incomplete_provenance
+representation: DFG
+dataset:
+  name: unknown
+  version: unknown
+  test_split_id: unknown
+  positive_count: 46
+  negative_count: 46
+  test_count: 92
+model:
+  architecture: unknown
+  hyperparameters: unknown
+  random_seed: unknown
+  checkpoint_reference: pending
+pruning:
+  strategies:
+    - Identity
+    - Backward Slice
+    - Forward Slice
+    - Neighborhood (1-hop)
+    - Neighborhood (2-hop)
+    - Neighborhood (3-hop)
+    - Neighborhood (4-hop)
+    - Neighborhood (5-hop)
+    - Neighborhood (6-hop)
+  implementation_commit: unknown
+reproducibility:
+  git_commit: unknown
+  code_dirty_at_run: unknown
+  environment_file: pending
+  run_date: unknown
+artifacts:
+  predictions: predictions.csv
+  metrics: metrics.csv
+  external_manifest: artifact_manifest.txt

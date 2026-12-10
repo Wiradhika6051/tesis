@@ -1,0 +1,2 @@
+experiment_id,representation,objective,status,test_count,git_commit,dataset_version,record_path,notes
+DFG-P01,DFG,Initial comparison of pruning strategies,historical_incomplete_provenance,92,unknown,unknown,experiments/DFG-P01/record.md,"Aggregate metrics preserved; predictions and provenance pending"

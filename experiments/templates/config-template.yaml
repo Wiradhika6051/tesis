@@ -1,0 +1,21 @@
+experiment_id: EXPERIMENT-ID
+representation: unknown
+dataset:
+  name: unknown
+  version: unknown
+  split_id: unknown
+model:
+  architecture: unknown
+  hyperparameters: unknown
+  random_seed: unknown
+pruning:
+  strategy: unknown
+  parameters: {}
+reproducibility:
+  git_commit: unknown
+  run_date: unknown
+  environment_file: unknown
+artifacts:
+  predictions: unknown
+  metrics: unknown
+  checkpoint: unknown

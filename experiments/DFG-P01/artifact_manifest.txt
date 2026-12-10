@@ -1,0 +1,16 @@
+Experiment ID: DFG-P01
+
+External artifact folder URL: https://drive.google.com/drive/folders/1ngxmxU6k9xpcFD08wxeSvtgjGpAyRwEo?usp=drive_link
+Storage provider: Google Drive
+DateL 2026.12.09
+
+Expected artifacts to recover if available:
+- Model checkpoint(s)
+- Per-sample predictions for all pruning strategies
+- Training and evaluation logs
+- Dataset/split identifiers or manifest
+- Graph snapshots or retained node/edge statistics
+
+For every recovered artifact, record the exact filename, location, run identifier if known, checksum when practical, and whether it belongs to the original run or a later reproduction.
+
+Do not claim missing artifacts exist. Update this manifest when they are located.
