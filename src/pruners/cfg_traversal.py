@@ -2,7 +2,11 @@ from collections import deque
 
 
 VALID_DIRECTIONS = {"forward", "backward", "undirected"}
-
+VALID_SEED_CONNECTION_MODES = {
+    "independent",
+    "boundary_block",
+    "boundary_block_bounded",
+}
 
 def traverse_cfg(
     cfg,
@@ -179,3 +183,183 @@ def _next_distance(
         return None
 
     return current_distance + 1
+
+def boundary_block_nodes(cfg, seed_nodes, function_nodes):
+    """
+    Return AST nodes lying on at least one directed CFG path
+    from the earliest source-order seed to the latest.
+
+    Source order is determined by (lineno, node_id).
+    Virtual nodes can connect paths but are not returned.
+
+    Returns an empty set if no directed path connects the
+    two boundary seeds.
+    """
+    node_by_id = _index_nodes(cfg)
+    function_nodes = set(function_nodes or ())
+
+    valid_seeds = (
+        set(seed_nodes or ())
+        & function_nodes
+        & set(node_by_id)
+    )
+
+    # Ignore virtual nodes when determining source-order boundaries.
+    ordered_seeds = sorted(
+        (
+            seed_id
+            for seed_id in valid_seeds
+            if node_by_id[seed_id].lineno >= 1
+        ),
+        key=lambda seed_id: (
+            node_by_id[seed_id].lineno,
+            seed_id,
+        ),
+    )
+
+    if not ordered_seeds:
+        return set()
+
+    first_seed = ordered_seeds[0]
+    last_seed = ordered_seeds[-1]
+
+    if first_seed == last_seed:
+        return {first_seed}
+
+    forward = _build_adjacency(
+        cfg["edges"],
+        node_by_id,
+        "forward",
+    )
+
+    backward = _build_adjacency(
+        cfg["edges"],
+        node_by_id,
+        "backward",
+    )
+
+    reachable_from_first = _reachable_node_ids(
+        start_nodes={first_seed},
+        adjacency=forward,
+        node_by_id=node_by_id,
+        function_nodes=function_nodes,
+    )
+
+    can_reach_last = _reachable_node_ids(
+        start_nodes={last_seed},
+        adjacency=backward,
+        node_by_id=node_by_id,
+        function_nodes=function_nodes,
+    )
+
+    # A node is on a valid first-to-last path if both conditions hold.
+    return (
+        reachable_from_first
+        & can_reach_last
+        & function_nodes
+    )
+
+def _reachable_node_ids(
+    start_nodes,
+    adjacency,
+    node_by_id,
+    function_nodes,
+):
+    """Traverse CFG edges, allowing virtual nodes as intermediates."""
+    visited = set()
+    queue = deque(start_nodes)
+
+    while queue:
+        current = queue.popleft()
+
+        if current in visited:
+            continue
+
+        if current not in node_by_id:
+            continue
+
+        node = node_by_id[current]
+
+        # An ordinary AST node outside this function is a boundary.
+        if node.lineno >= 1 and current not in function_nodes:
+            continue
+
+        visited.add(current)
+
+        for neighbor in adjacency.get(current, ()):
+            if neighbor not in visited:
+                queue.append(neighbor)
+
+    return visited
+
+def apply_seed_connection_mode(
+    cfg,
+    seed_nodes,
+    function_nodes,
+    base_keep_nodes,
+    mode="independent",
+    max_extra_nodes=None,
+):
+    """
+    Apply a seed-connection policy to an existing pruning result.
+
+    Returns:
+        (keep_nodes, metadata)
+    """
+    if mode not in VALID_SEED_CONNECTION_MODES:
+        raise ValueError(
+            "Unsupported seed connection mode: {!r}".format(mode)
+        )
+
+    base_keep_nodes = set(base_keep_nodes or ())
+
+    if mode == "independent":
+        return base_keep_nodes, {
+            "mode": mode,
+            "boundary_found": None,
+            "extra_nodes": 0,
+            "fallback_reason": None,
+        }
+
+    if mode == "boundary_block_bounded":
+        if (
+            type(max_extra_nodes) is not int
+            or max_extra_nodes < 0
+        ):
+            raise ValueError(
+                "max_extra_nodes must be a non-negative integer"
+            )
+
+    block_nodes = boundary_block_nodes(
+        cfg=cfg,
+        seed_nodes=seed_nodes,
+        function_nodes=function_nodes,
+    )
+
+    if not block_nodes:
+        return base_keep_nodes, {
+            "mode": mode,
+            "boundary_found": False,
+            "extra_nodes": 0,
+            "fallback_reason": "no_directed_path_between_boundaries",
+        }
+
+    extra_nodes = block_nodes - base_keep_nodes
+
+    if (
+        mode == "boundary_block_bounded"
+        and len(extra_nodes) > max_extra_nodes
+    ):
+        return base_keep_nodes, {
+            "mode": mode,
+            "boundary_found": True,
+            "extra_nodes": len(extra_nodes),
+            "fallback_reason": "extra_node_budget_exceeded",
+        }
+
+    return base_keep_nodes | block_nodes, {
+        "mode": mode,
+        "boundary_found": True,
+        "extra_nodes": len(extra_nodes),
+        "fallback_reason": None,
+    }
