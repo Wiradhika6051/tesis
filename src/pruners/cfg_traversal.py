@@ -6,6 +6,7 @@ VALID_SEED_CONNECTION_MODES = {
     "independent",
     "boundary_block",
     "boundary_block_bounded",
+    "source_interval_block",
 }
 
 def traverse_cfg(
@@ -184,6 +185,57 @@ def _next_distance(
 
     return current_distance + 1
 
+def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
+    """Return function AST nodes in the source-order interval of the seeds.
+
+    The earliest and latest valid non-virtual seed nodes define the interval.
+    Every function AST node whose starting line falls inside that interval is
+    included, regardless of CFG connectivity. This set is intended to be used
+    as the *initial traversal seeds*, not unioned into a completed pruning set.
+
+    Source order is determined by (lineno, node_id). If only one distinct
+    boundary seed exists, the block contains that seed alone.
+    """
+    node_by_id = _index_nodes(cfg)
+    function_nodes = set(function_nodes or ())
+    valid_seeds = (
+        set(seed_nodes or ())
+        & function_nodes
+        & set(node_by_id)
+    )
+
+    ordered_seeds = sorted(
+        (
+            seed_id for seed_id in valid_seeds
+            if node_by_id[seed_id].lineno >= 1
+        ),
+        key=lambda seed_id: (node_by_id[seed_id].lineno, seed_id),
+    )
+
+    if not ordered_seeds:
+        return set()
+
+    first_seed = ordered_seeds[0]
+    last_seed = ordered_seeds[-1]
+    if first_seed == last_seed:
+        return {first_seed}
+
+    start_line = node_by_id[first_seed].lineno
+    last_node = node_by_id[last_seed]
+    end_line = getattr(last_node, "end_lineno", None)
+    if not isinstance(end_line, int) or end_line < last_node.lineno:
+        end_line = last_node.lineno
+
+    return {
+        node_id
+        for node_id in function_nodes
+        if node_id in node_by_id
+        and node_by_id[node_id].lineno >= start_line
+        and node_by_id[node_id].lineno >= 1
+        and node_by_id[node_id].lineno <= end_line
+    }
+
+
 def boundary_block_nodes(cfg, seed_nodes, function_nodes):
     """
     Return AST nodes lying on at least one directed CFG path
@@ -309,6 +361,12 @@ def apply_seed_connection_mode(
     if mode not in VALID_SEED_CONNECTION_MODES:
         raise ValueError(
             "Unsupported seed connection mode: {!r}".format(mode)
+        )
+
+    if mode == "source_interval_block":
+        raise ValueError(
+            "source_interval_block must be applied before traversal; "
+            "use source_interval_block_nodes() as the traversal seeds"
         )
 
     base_keep_nodes = set(base_keep_nodes or ())

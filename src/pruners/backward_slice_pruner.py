@@ -2,6 +2,7 @@ from dataset.pruners.base_pruner import BasePruner
 from src.pruners.utils import prune_cfg_preserving_virtual_paths
 from src.pruners.cfg_traversal import (
     apply_seed_connection_mode,
+    source_interval_block_nodes,
     traverse_cfg,
 )
 
@@ -36,23 +37,47 @@ class BackwardSlicePruner(BasePruner):
     def prune(self, sample):
         seed_nodes = list(sample.seed_nodes or ())
 
-        # Step 1: original backward slice.
-        reachable = traverse_cfg(
-            cfg=sample.cfg,
-            seed_nodes=seed_nodes,
-            function_nodes=sample.function_nodes,
-            direction="backward",
-        )
-
-        # Step 2: optional shared connection policy.
-        keep_nodes, connection_info = apply_seed_connection_mode(
-            cfg=sample.cfg,
-            seed_nodes=seed_nodes,
-            function_nodes=sample.function_nodes,
-            base_keep_nodes=reachable,
-            mode=self.seed_connection,
-            max_extra_nodes=self.max_extra_nodes,
-        )
+        # source_interval_block treats the source-order interval as one
+        # starting region before the directional traversal begins.
+        if self.seed_connection == "source_interval_block":
+            traversal_seeds = source_interval_block_nodes(
+                cfg=sample.cfg,
+                seed_nodes=seed_nodes,
+                function_nodes=sample.function_nodes,
+            )
+            reachable = traverse_cfg(
+                cfg=sample.cfg,
+                seed_nodes=traversal_seeds,
+                function_nodes=sample.function_nodes,
+                direction="backward",
+            )
+            keep_nodes = reachable
+            connection_info = {
+                "mode": self.seed_connection,
+                "boundary_found": bool(traversal_seeds),
+                "block_seed_count": len(traversal_seeds),
+                "extra_nodes": len(set(traversal_seeds) - set(seed_nodes)),
+                "fallback_reason": (
+                    None if traversal_seeds else "no_valid_source_order_seeds"
+                ),
+                "seed_policy": "traversal_start_block",
+            }
+        else:
+            # Preserve the original traversal and post-hoc modes unchanged.
+            reachable = traverse_cfg(
+                cfg=sample.cfg,
+                seed_nodes=seed_nodes,
+                function_nodes=sample.function_nodes,
+                direction="backward",
+            )
+            keep_nodes, connection_info = apply_seed_connection_mode(
+                cfg=sample.cfg,
+                seed_nodes=seed_nodes,
+                function_nodes=sample.function_nodes,
+                base_keep_nodes=reachable,
+                mode=self.seed_connection,
+                max_extra_nodes=self.max_extra_nodes,
+            )
 
         # Step 3: original CFG reconstruction.
         sample.pruned_cfg = prune_cfg_preserving_virtual_paths(

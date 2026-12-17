@@ -79,15 +79,17 @@ def test_disconnected_boundaries_fall_back():
         [(2, 1), (2, 3)],
     )
 
+    base_keep_nodes = {1, 2, 3}
+
     keep, info = apply_seed_connection_mode(
         cfg=cfg,
         seed_nodes=[1, 3],
         function_nodes={1, 2, 3},
-        base_keep_nodes={1, 3},
+        base_keep_nodes=base_keep_nodes,
         mode="boundary_block",
     )
 
-    assert keep == {1, 3}
+    assert keep == base_keep_nodes
     assert info["fallback_reason"] == (
         "no_directed_path_between_boundaries"
     )
@@ -155,3 +157,39 @@ def test_neighborhood_traversal_is_unchanged():
     )
 
     assert result == {1, 2}
+
+
+def test_disconnected_boundaries_fall_back_to_base_keep_set():
+    cfg = make_cfg(
+        [
+            make_node(1, 1),
+            make_node(2, 2),
+            make_node(3, 3),
+        ],
+        [(2, 1), (2, 3)],
+    )
+
+    seed_nodes = [1, 3]
+    function_nodes = {1, 2, 3}
+    base_keep_nodes = {1, 3}
+
+    independent_keep, _ = apply_seed_connection_mode(
+        cfg=cfg,
+        seed_nodes=seed_nodes,
+        function_nodes=function_nodes,
+        base_keep_nodes=base_keep_nodes,
+        mode="independent",
+    )
+
+    fallback_keep, info = apply_seed_connection_mode(
+        cfg=cfg,
+        seed_nodes=seed_nodes,
+        function_nodes=function_nodes,
+        base_keep_nodes=base_keep_nodes,
+        mode="boundary_block",
+    )
+
+    assert fallback_keep == independent_keep
+    assert info["fallback_reason"] == (
+        "no_directed_path_between_boundaries"
+    )
