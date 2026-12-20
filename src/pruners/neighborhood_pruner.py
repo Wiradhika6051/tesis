@@ -2,7 +2,7 @@ from src.pruners.utils import prune_cfg_preserving_virtual_paths
 from dataset.pruners.base_pruner import BasePruner
 from src.pruners.cfg_traversal import (
     apply_seed_connection_mode,
-    source_interval_block_nodes,
+    source_interval_block_and_boundaries,
     traverse_cfg,
 )
 
@@ -48,11 +48,16 @@ class NeighborhoodPruner(BasePruner):
         # source_interval_block changes the traversal's starting region:
         # the interval is one block, not a post-hoc addition to the result.
         if self.seed_connection == "source_interval_block":
-            traversal_seeds = source_interval_block_nodes(
-                cfg=sample.cfg,
-                seed_nodes=seed_nodes,
-                function_nodes=sample.function_nodes,
+            block_nodes, first_boundary, last_boundary = (
+                source_interval_block_and_boundaries(
+                    cfg=sample.cfg,
+                    seed_nodes=seed_nodes,
+                    function_nodes=sample.function_nodes,
+                )
             )
+            # Keep the interval intact, but let only its final boundary
+            # initiate the neighborhood traversal.
+            traversal_seeds = {last_boundary} if last_boundary is not None else set()
             reachable = traverse_cfg(
                 cfg=sample.cfg,
                 seed_nodes=traversal_seeds,
@@ -60,16 +65,19 @@ class NeighborhoodPruner(BasePruner):
                 direction="undirected",
                 max_ast_hops=self.hops,
             )
-            keep_nodes = reachable
+            keep_nodes = set(block_nodes) | reachable
             connection_info = {
                 "mode": self.seed_connection,
-                "boundary_found": bool(traversal_seeds),
-                "block_seed_count": len(traversal_seeds),
-                "extra_nodes": len(set(traversal_seeds) - set(seed_nodes)),
+                "boundary_found": last_boundary is not None,
+                "block_node_count": len(block_nodes),
+                "traversal_seed_count": len(traversal_seeds),
+                "extra_nodes": len(set(block_nodes) - set(seed_nodes)),
                 "fallback_reason": (
-                    None if traversal_seeds else "no_valid_source_order_seeds"
+                    None if block_nodes else "no_valid_source_order_seeds"
                 ),
-                "seed_policy": "traversal_start_block",
+                "seed_policy": "retain_block_traverse_from_last_boundary",
+                "first_boundary": first_boundary,
+                "last_boundary": last_boundary,
             }
         else:
             # Preserve the original traversal and post-hoc modes unchanged.

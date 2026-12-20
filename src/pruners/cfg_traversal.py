@@ -185,16 +185,16 @@ def _next_distance(
 
     return current_distance + 1
 
-def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
-    """Return function AST nodes in the source-order interval of the seeds.
+def source_interval_block_and_boundaries(cfg, seed_nodes, function_nodes):
+    """Return (source_interval_block, first_seed, last_seed).
 
-    The earliest and latest valid non-virtual seed nodes define the interval.
-    Every function AST node whose starting line falls inside that interval is
-    included, regardless of CFG connectivity. This set is intended to be used
-    as the *initial traversal seeds*, not unioned into a completed pruning set.
+    The block contains in-function AST nodes whose starting lines fall within
+    the source-order interval from the earliest valid seed through the end of
+    the latest valid seed. The returned boundaries are the valid seed nodes
+    that define that interval; they are not themselves the whole traversal
+    starting set.
 
-    Source order is determined by (lineno, node_id). If only one distinct
-    boundary seed exists, the block contains that seed alone.
+    Returns (set(), None, None) when no valid non-virtual seed exists.
     """
     node_by_id = _index_nodes(cfg)
     function_nodes = set(function_nodes or ())
@@ -213,12 +213,12 @@ def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
     )
 
     if not ordered_seeds:
-        return set()
+        return set(), None, None
 
     first_seed = ordered_seeds[0]
     last_seed = ordered_seeds[-1]
     if first_seed == last_seed:
-        return {first_seed}
+        return {first_seed}, first_seed, last_seed
 
     start_line = node_by_id[first_seed].lineno
     last_node = node_by_id[last_seed]
@@ -226,7 +226,7 @@ def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
     if not isinstance(end_line, int) or end_line < last_node.lineno:
         end_line = last_node.lineno
 
-    return {
+    block_nodes = {
         node_id
         for node_id in function_nodes
         if node_id in node_by_id
@@ -234,6 +234,22 @@ def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
         and node_by_id[node_id].lineno >= 1
         and node_by_id[node_id].lineno <= end_line
     }
+    return block_nodes, first_seed, last_seed
+
+
+def source_interval_block_nodes(cfg, seed_nodes, function_nodes):
+    """Return the AST nodes in the seeds' source-order interval.
+
+    This helper returns block membership only. Use
+    source_interval_block_and_boundaries() when traversal must start from a
+    specific boundary rather than every node in the block.
+    """
+    block_nodes, _, _ = source_interval_block_and_boundaries(
+        cfg=cfg,
+        seed_nodes=seed_nodes,
+        function_nodes=function_nodes,
+    )
+    return block_nodes
 
 
 def boundary_block_nodes(cfg, seed_nodes, function_nodes):
