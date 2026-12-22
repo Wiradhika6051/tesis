@@ -1,0 +1,10 @@
+strategy,positive,negative,test,tp,tn,fp,fn,precision_percent,recall_percent,fpr_percent,f1_percent
+Identity,46,46,92,29,21,25,17,53.70,63.04,54.35,58.00
+Backward Slice,46,46,92,41,8,38,5,51.90,89.13,82.61,65.60
+Forward Slice,46,46,92,38,11,35,8,52.05,82.61,76.09,63.87
+Neighborhood (1-hop),46,46,92,14,35,11,32,56.00,30.43,23.91,39.44
+Neighborhood (2-hop),46,46,92,26,24,22,20,54.17,56.52,47.83,55.32
+Neighborhood (3-hop),46,46,92,18,32,14,28,56.25,39.13,30.43,46.15
+Neighborhood (4-hop),46,46,92,21,25,21,25,50.00,45.65,45.65,47.73
+Neighborhood (5-hop),46,46,92,16,33,13,30,55.17,34.78,28.26,42.67
+Neighborhood (6-hop),46,46,92,35,13,33,11,51.47,76.09,71.74,61.40

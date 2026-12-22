@@ -1,4 +1,4 @@
-# DFG-P01 — Initial DFG Pruning Strategy Comparison
+# DFG-P02 — DFG Pruning With Bounded Block Comparison
 
 ## 1. Record status
 - **Experiment ID:** `DFG-P02`
