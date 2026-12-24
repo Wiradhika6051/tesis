@@ -496,7 +496,7 @@ class FunctionDatasetPreparationPipeline:
             desc="CFG construction",
         ):
             sample.cfg = self.graph_builder.build(sample)
-            self.graph_builder.print_report()
+            # self.graph_builder.print_report()
             if sample.cfg is None:
                 self._record_event(
                     stage="cfg_construction",
