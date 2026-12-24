@@ -34,7 +34,7 @@ class FunctionDatasetPreparationPipeline:
     ):
         self.function_sample_builder = function_sample_builder
         self.paired_function_extractor = paired_function_extractor
-        self.cfg_builder = cfg_builder
+        self.graph_builder = cfg_builder
         self.diff_localizer = diff_localizer
         self.cfg_localizer = cfg_localizer
         self.function_scope_localizer = function_scope_localizer
@@ -495,8 +495,8 @@ class FunctionDatasetPreparationPipeline:
             paired_function_samples,
             desc="CFG construction",
         ):
-            sample.cfg = self.cfg_builder.build(sample)
-
+            sample.cfg = self.graph_builder.build(sample)
+            self.graph_builder.print_report()
             if sample.cfg is None:
                 self._record_event(
                     stage="cfg_construction",
