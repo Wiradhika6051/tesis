@@ -138,13 +138,40 @@ class DFGBuilder(BaseGraphBuilder):
                 return type(node).__name__
         text = text.strip()
         return text[:self.MAX_NODE_SOURCE_CHARS] + (" ..." if len(text) > self.MAX_NODE_SOURCE_CHARS else "")
-
     def get_source_segment_compat(self, node):
-        try:
+        """Get source text for an AST node, compatible with Python 3.7+."""
+        if hasattr(ast, "get_source_segment"):
             return ast.get_source_segment(self.source, node) or ""
-        except (AttributeError, TypeError, ValueError):
+    
+        if not hasattr(node, "lineno"):
             return ""
-
+    
+        lines = self.source.splitlines(keepends=True)
+    
+        start_line = node.lineno - 1
+        end_line = getattr(node, "end_lineno", None)
+    
+        if start_line < 0 or start_line >= len(lines):
+            return ""
+    
+        if end_line is None:
+            return lines[start_line].strip()
+    
+        start_col = getattr(node, "col_offset", 0)
+        end_col = getattr(node, "end_col_offset", 0)
+    
+        if end_line < 1 or end_line > len(lines):
+            return ""
+    
+        if start_line == end_line - 1:
+            return lines[start_line][start_col:end_col]
+    
+        result = [lines[start_line][start_col:]]
+        result.extend(lines[start_line + 1:end_line - 1])
+        result.append(lines[end_line - 1][:end_col])
+    
+        return "".join(result).strip()
+    
     def get_expression_source(self, expression, max_chars=512):
         if expression is None:
             return ""
@@ -1024,7 +1051,12 @@ class DFGBuilder(BaseGraphBuilder):
     # ------------------------------------------------------------------
 
     def build(self, sample: Sample):
-        self.source = textwrap.dedent(sample.source)
+        source = getattr(sample, "function_source", None)
+        
+        if not source:
+            source = sample.source or ""
+        
+        self.source = textwrap.dedent(source)
         self.nodes = []
         self.edges = []
         self.counter = 0
