@@ -1,3 +1,7 @@
 experiment_id,representation,objective,status,test_count,record_path,notes
-DFG-P01,DFG,Initial comparison of pruning strategies,Complete,92,experiments/DFG-P01/record.md,"Aggregate metrics preserved; predictions and provenance pending"
-DFG-P02,DFG,RUnning With Bounded Block,Complete,92,experiments/DFG-P02/record.md
+DFG-P01,DFG,Initial comparison of pruning strategies,Complete,92,experiments/DFG-P01/record.md,"Note: Forget to change and still use CFG. Aggregate metrics preserved; predictions and provenance pending"
+DFG-P02,DFG,RUnning With Bounded Block,Complete,92,experiments/DFG-P02/record.md,"Note: Forget to change and still use CFG."
+DFG-P03,DFG,Running With Interval Block,Complete,92,experiments/DFG-P03/record.md,"Note: Forget to change and still use CFG."
+CFG-P01,CFG,Running With Interval Block,Complete,92,experiments/CFG-P04/record.md
+DFG-P04,DFG,Running With Interval Block,Complete,92,experiments/DFG-P04/record.md
+DFG-P05,DFG,Running With Interval Block,Complete,92,experiments/DFG-P05/record.md

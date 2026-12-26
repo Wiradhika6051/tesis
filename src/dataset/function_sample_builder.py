@@ -53,14 +53,22 @@ class FunctionSampleBuilder:
 
             # May be empty: retained so pairing can find the counterpart.
             function_sample.seed_lines = changed_lines
-
+            
             function_sample.function_name = function["name"]
             function_sample.qualified_name = function["qualified_name"]
             function_sample.function_start = function["start"]
             function_sample.function_end = function["end"]
             function_sample.function_source = function["source"]
             function_sample.function_is_async = function["is_async"]
-            function_sample.function_body_lines = sorted(function["body_lines"])
+            function_sample.function_body_lines = sorted(
+                function["body_lines"]
+            )
+            
+            # Translate original-file lines to extracted-function lines.
+            function_sample.relative_seed_lines = sorted({
+                line - function_sample.function_start + 1
+                for line in changed_lines
+            })
 
             function_sample.parent_sample_id = self._sample_id(sample)
             function_sample.sample_id = self._function_sample_id(
