@@ -17,7 +17,7 @@ from src.pruners.utils import prune_cfg_preserving_virtual_paths
 from src.pruners.forward_slice_pruner import ForwardSlicePruner
 from src.pruners.backward_slice_pruner import BackwardSlicePruner
 from src.pruners.neighborhood_pruner import NeighborhoodPruner
-from src.pruners.identity_pruner import IdentityPruner
+from src.pruners.no_pruning_pruner import NoPruningPruner
 
 
 def make_node(node_id, lineno, node_type="Statement", end_lineno=None):
@@ -242,9 +242,9 @@ def test_neighborhood_pruner_honors_configured_hop_limit():
     assert node_ids(sample.pruned_cfg) == {1, 2, 3, 5}
 
 
-def test_identity_pruner_keeps_all_function_nodes_not_virtual_nodes():
+def test_unpruned_pruner_keeps_all_function_nodes_not_virtual_nodes():
     sample = make_sample(seed_nodes=[2])
-    IdentityPruner().prune(sample)
+    NoPruningPruner().prune(sample)
     assert node_ids(sample.pruned_cfg) == {1, 2, 3, 4, 5}
     assert 10 not in node_ids(sample.pruned_cfg)
 
@@ -264,9 +264,9 @@ def test_traversal_pruners_return_empty_graph_when_no_seed_is_valid(pruner):
     assert sample.pruned_cfg["edges"] == []
 
 
-def test_identity_pruner_does_not_depend_on_seed_nodes():
+def test_unpruned_pruner_does_not_depend_on_seed_nodes():
     sample = make_sample(seed_nodes=[])
-    IdentityPruner().prune(sample)
+    NoPruningPruner().prune(sample)
     assert node_ids(sample.pruned_cfg) == {1, 2, 3, 4, 5}
 
 
