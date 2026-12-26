@@ -2,9 +2,9 @@ from src.pruners.base_pruner import BasePruner
 from src.pruners.utils import prune_cfg_preserving_virtual_paths
 
 
-class IdentityPruner(BasePruner):
+class NoPruningPruner(BasePruner):
     def __init__(self):
-        self.export_name = "identity"
+        self.export_name = "unpruned"
     def prune(
         self,
         sample

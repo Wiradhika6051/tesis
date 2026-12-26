@@ -13,7 +13,7 @@ from src.localizer.FunctionCFGLocalizer import FunctionCFGLocalizer
 
 from src.pruners.backward_slice_pruner import BackwardSlicePruner
 from src.pruners.forward_slice_pruner import ForwardSlicePruner
-from src.pruners.identity_pruner import IdentityPruner
+from src.pruners.no_pruning_pruner import NoPruningPruner
 from src.pruners.neighborhood_pruner import NeighborhoodPruner
 
 
@@ -93,7 +93,7 @@ vectorizer = VUDENCVectorizer(W2V_PATH)
 # ============================================================
 
 PRUNERS = {
-    "identity": IdentityPruner(),
+    "unpruned": NoPruningPruner(),
     "backward": BackwardSlicePruner(),
     "forward": ForwardSlicePruner(),
     "neighborhood4": NeighborhoodPruner(hops=4),
@@ -173,7 +173,7 @@ print("=" * 60)
 print("LOCAL PREPROCESSING COMPLETE")
 print("=" * 60)
 print("Expected output:")
-print("  bilstm_data/identity.npz")
+print("  bilstm_data/unpruned.npz")
 print("  bilstm_data/backward.npz")
 print("  bilstm_data/forward.npz")
 print("  bilstm_data/neighborhood4.npz")

@@ -391,7 +391,7 @@ def train_pruner(
 # ============================================================
 
 for pruner in [
-    "identity",
+    "unpruned",
     "backward",
     "forward",
     "neighborhood4"
