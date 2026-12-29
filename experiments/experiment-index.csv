@@ -6,3 +6,5 @@ CFG-P01,CFG,Running With Interval Block,Complete,92,experiments/CFG-P04/record.m
 DFG-P04,DFG,Running With Interval Block,Complete,92,experiments/DFG-P04/record.md
 DFG-P05,DFG,Running With Interval Block,Complete,92,experiments/DFG-P05/record.md
 CFG-P02,CFG,Running With Interval Block,Complete,92,experiments/CFG-P02/record.md
+CFG-P03,CFG,Runing With Asymetric Pruning,Completed,92,experiments/CFG-P03/record.md
+CFG-P04,CFG,Runing With Asymetric Pruning V2,Completed,92,experiments/CFG-P04/record.md
